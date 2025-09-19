@@ -5,7 +5,7 @@ import sympy as sp
 # Параметры задачи
 a0 = -1.0
 b0 = 0.8
-delta = 1e-5  # требуемая точность по длине отрезка
+delta = 1e-6  # требуемая точность по длине отрезка
 
 # Запускаем методы
 res_dich = dichotomy_method(a0, b0, delta, eps=1e-7)
