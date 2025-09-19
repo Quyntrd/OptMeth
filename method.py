@@ -1,31 +1,32 @@
-# Выполнение методов для варианта 24: f(x) = arcsin(x) на отрезке [0.8, 1.0]
-# Точность по задаче возьму Δ = 1e-5 (абсолютная точность по длине интервала).
-# Реализованы полностью функции: dichotomy_method, golden_section_method, fibonacci_method.
-# Каждая функция возвращает: итоговый отрезок [a,b], приближённое x_min (середина отрезка),
-# значение функции в x_min, количество вычислений f, и историю итераций (при необходимости).
-# Код написан полностью, все вспомогательные функции реализованы.
+# Все функции возвращают: a, b, evals, actual_error, x_min, f_min, history.
+# Параметры: a0 = -1.0, b0 = 0.8, delta = 1e-5.
 
 import math
-from typing import Tuple, List, Dict
+from typing import Dict, List
+import sympy as sp
 
-def f(x: float) -> float:
-    """Целевая функция: arcsin(x). Определена на [-1, 1]."""
-    return math.asin(x)
+# Символьные переменные и функция
+x = sp.symbols('x', real=True)
+f_sym = sp.asin(x)
+f_prime = sp.diff(f_sym, x)
+f_prime_simpl = sp.simplify(f_prime)
+f_at_m1 = sp.N(f_sym.subs(x, -1))
+f_at_08 = sp.N(f_sym.subs(x, sp.Rational(8,10)))
 
-def dichotomy_method(a: float, b: float, delta: float, eps: float=1e-6) -> Dict:
-    """
-    Метод дихотомии (бинарный с раздвоением внутри):
-    - delta: требуемая точность по длине интервала (останавливаемся, когда b-a < delta)
-    - eps: внутренний сдвиг между двумя точками (x1 = mid - eps, x2 = mid + eps)
-    Возвращает словарь с результатами и числом вычислений функции.
-    """
+# Числовая функция
+def f(x_val: float) -> float:
+    return math.asin(x_val)
+
+# Методы
+def dichotomy_method(a: float, b: float, delta: float, eps: float=1e-7) -> Dict:
     evals = 0
     history = []
+    if a >= b:
+        raise ValueError("Нижняя граница a должна быть меньше верхней b.")
     while (b - a) > delta:
         mid = (a + b) / 2.0
         x1 = mid - eps
         x2 = mid + eps
-        # Защита от выхода за пределы при очень малом интервале
         if x1 < a: x1 = a
         if x2 > b: x2 = b
         f1 = f(x1); evals += 1
@@ -36,18 +37,13 @@ def dichotomy_method(a: float, b: float, delta: float, eps: float=1e-6) -> Dict:
         else:
             a = x1
     x_min = (a + b) / 2.0
-    return {"method": "dichotomy", "a": a, "b": b, "x_min": x_min, "f_min": f(x_min),
-            "evals": evals, "history": history}
+    return {"method":"dichotomy","a":a,"b":b,"evals":evals,"actual_error":b-a,"x_min":x_min,"f_min":f(x_min),"history":history}
 
 def golden_section_method(a: float, b: float, delta: float) -> Dict:
-    """
-    Метод золотого сечения.
-    - delta: требуемая точность по длине интервала
-    Возвращает результат и количество вычислений функции.
-    """
-    phi = (math.sqrt(5) - 1) / 2.0  # ≈ 0.618...
+    if a >= b:
+        raise ValueError("Нижняя граница a должна быть меньше верхней b.")
+    phi = (math.sqrt(5) - 1) / 2.0
     evals = 0
-    # инициализация двух внутренних точек
     x1 = b - phi * (b - a)
     x2 = a + phi * (b - a)
     f1 = f(x1); evals += 1
@@ -56,121 +52,132 @@ def golden_section_method(a: float, b: float, delta: float) -> Dict:
     while (b - a) > delta:
         if f1 < f2:
             b = x2
-            # сдвигаем: x2 <- x1, x1 = b - phi*(b-a)
-            x2 = x1
-            f2 = f1
+            x2 = x1; f2 = f1
             x1 = b - phi * (b - a)
+            if x1 < a: x1 = a
+            if x1 > b: x1 = b
             f1 = f(x1); evals += 1
         else:
             a = x1
-            x1 = x2
-            f1 = f2
+            x1 = x2; f1 = f2
             x2 = a + phi * (b - a)
+            if x2 < a: x2 = a
+            if x2 > b: x2 = b
             f2 = f(x2); evals += 1
         history.append((a, b, x1, x2, f1, f2))
     x_min = (a + b) / 2.0
-    return {"method": "golden", "a": a, "b": b, "x_min": x_min, "f_min": f(x_min),
-            "evals": evals, "history": history}
+    return {"method":"golden_section","a":a,"b":b,"evals":evals,"actual_error":b-a,"x_min":x_min,"f_min":f(x_min),"history":history}
 
-def fibonacci_sequence_up_to(n: int) -> List[int]:
-    """Возвращает список Фибоначчи F0..Fn включительно (F0 = 1, F1 = 1 в контексте метода)."""
-    if n <= 0:
-        return [1]
-    F = [1, 1]
-    for i in range(2, n+1):
-        F.append(F[-1] + F[-2])
+def fibonacci_sequence_Fmath(n: int) -> List[int]:
+    if n < 0:
+        return []
+    F = [0] * (n + 1)
+    if n >= 0: F[0] = 0
+    if n >= 1: F[1] = 1
+    for i in range(2, n + 1):
+        F[i] = F[i-1] + F[i-2]
     return F
 
 def fibonacci_method(a: float, b: float, N: int) -> Dict:
-    """
-    Метод Фибоначчи с заранее заданным числом измерений N.
-    Алгоритм использует N измерений в сумме (как требует лабораторная).
-    Возвращает итоговый интервал, приближённый минимум и число вычислений (равно N).
-    """
+    if a >= b:
+        raise ValueError("Нижняя граница a должна быть меньше верхней b.")
     if N < 2:
-        raise ValueError("N должно быть >= 2 для метода Фибоначчи")
-    # Нужно подготовить F_0 .. F_N
-    F = fibonacci_sequence_up_to(N+1)  # чтобы были индексы до N+1
-    # В традиционной формулировке F1=F2=1. Мы используем смещение, но важно относительное отношение.
-    # Инициализация точек:
+        raise ValueError("N должно быть не меньше 2 для метода Фибоначчи.")
+    F = fibonacci_sequence_Fmath(N)
+    evals = 0
+    history = []
     k = N
-    x1 = a + (F[k-2] / F[k]) * (b - a)
-    x2 = a + (F[k-1] / F[k]) * (b - a)
-    f1 = f(x1); evals = 1
+    def Fm(i: int) -> int:
+        if i < 0: return 0
+        return F[i]
+    x1 = a + (Fm(k-2) / Fm(k)) * (b - a) if Fm(k) != 0 else a
+    x2 = a + (Fm(k-1) / Fm(k)) * (b - a) if Fm(k) != 0 else b
+    if x1 < a: x1 = a
+    if x1 > b: x1 = b
+    if x2 < a: x2 = a
+    if x2 > b: x2 = b
+    f1 = f(x1); evals += 1
     f2 = f(x2); evals += 1
-    history = [(a, b, x1, x2, f1, f2)]
-    # Выполняем N-2 итераций (последняя итерация обычно даёт финальный отрезок)
+    history.append((a, b, x1, x2, f1, f2))
     for i in range(1, N-1):
-        # i от 1 до N-2 включительно
         if f1 < f2:
             b = x2
-            x2 = x1
-            f2 = f1
-            k = k - 1
-            # новый x1
-            x1 = a + (F[k-2] / F[k]) * (b - a)
+            x2 = x1; f2 = f1
+            k -= 1
+            x1 = a + (Fm(k-2) / Fm(k)) * (b - a) if Fm(k) != 0 else a
+            if x1 < a: x1 = a
+            if x1 > b: x1 = b
             f1 = f(x1); evals += 1
         else:
             a = x1
-            x1 = x2
-            f1 = f2
-            k = k - 1
-            x2 = a + (F[k-1] / F[k]) * (b - a)
+            x1 = x2; f1 = f2
+            k -= 1
+            x2 = a + (Fm(k-1) / Fm(k)) * (b - a) if Fm(k) != 0 else b
+            if x2 < a: x2 = a
+            if x2 > b: x2 = b
             f2 = f(x2); evals += 1
         history.append((a, b, x1, x2, f1, f2))
     x_min = (a + b) / 2.0
-    return {"method": "fibonacci", "a": a, "b": b, "x_min": x_min, "f_min": f(x_min),
-            "evals": evals, "history": history, "F_sequence_used": F[:N+1]}
+    return {"method":"fibonacci","a":a,"b":b,"evals":evals,"actual_error":b-a,"x_min":x_min,"f_min":f(x_min),"history":history,"F_sequence_used":F}
 
-# Параметры задачи
-a0 = 0.8
-b0 = 1.0
-delta = 1e-5  # требуемая точность по длине отрезка
+# Запуск для нового отрезка [-1, 0.8]
+a0 = -1.0
+b0 = 0.8
+delta = 1e-5
 
-# Запускаем методы
+# Аналитика
+analytic_min_x = None
+analytic_min_fx = None
+# По теории f'(x) = 1/sqrt(1-x^2) > 0 на (-1,1), следовательно f возрастает => минимум в левой границе a0 = -1.0
+analytic_min_x = a0
+analytic_min_fx = float(f_sym.subs(x, a0))
+
+# Численные методы
 res_dich = dichotomy_method(a0, b0, delta, eps=1e-7)
 res_gold = golden_section_method(a0, b0, delta)
-gold_evals = res_gold["evals"]
-
-# Для метода Фибоначчи требуемое число измерений взять равным числу измерений в золотом сечении
-N_for_fib = gold_evals
-# Но метод Фибоначчи требует N>=2 и корректности соотношения F. Если N_for_fib < 2, выставим N=2
-if N_for_fib < 2:
-    N_for_fib = 2
-
+N_for_fib = res_gold["evals"] if res_gold["evals"] >= 2 else 2
 res_fib = fibonacci_method(a0, b0, N_for_fib)
 
-# Соберём итоговые данные
-results = {
-    "dichotomy": {"a": res_dich["a"], "b": res_dich["b"], "x_min": res_dich["x_min"], "f_min": res_dich["f_min"], "evals": res_dich["evals"], "interval_length": res_dich["b"]-res_dich["a"]},
-    "golden": {"a": res_gold["a"], "b": res_gold["b"], "x_min": res_gold["x_min"], "f_min": res_gold["f_min"], "evals": res_gold["evals"], "interval_length": res_gold["b"]-res_gold["a"]},
-    "fibonacci": {"a": res_fib["a"], "b": res_fib["b"], "x_min": res_fib["x_min"], "f_min": res_fib["f_min"], "evals": res_fib["evals"], "interval_length": res_fib["b"]-res_fib["a"], "F_seq": res_fib["F_sequence_used"]},
-}
-
-# Выведем читабельно результаты
-print("Результаты для варианта 24: f(x) = arcsin(x), отрезок [0.8, 1.0], Δ = {:.0e}".format(delta))
+# Вывод результатов
+print("АНАЛИТИЧЕСКИЙ МИНИМУМ: x_min =", analytic_min_x, ", f_min =", analytic_min_fx)
 print("\nМетод дихотомии:")
-print("  Итоговый отрезок: [{:.12f}, {:.12f}]".format(results["dichotomy"]["a"], results["dichotomy"]["b"]))
-print("  Длина интервала: {:.12e}".format(results["dichotomy"]["interval_length"]))
-print("  Приближённый x_min (середина): {:.12f}".format(results["dichotomy"]["x_min"]))
-print("  f(x_min) = {:.12e}".format(results["dichotomy"]["f_min"]))
-print("  Число вычислений f: {}".format(results["dichotomy"]["evals"]))
+print("  a =", res_dich["a"])
+print("  b =", res_dich["b"])
+print("  evals =", res_dich["evals"])
+print("  actual_error =", res_dich["actual_error"])
+print("  x_min =", res_dich["x_min"])
+print("  f_min =", res_dich["f_min"])
 
 print("\nМетод золотого сечения:")
-print("  Итоговый отрезок: [{:.12f}, {:.12f}]".format(results["golden"]["a"], results["golden"]["b"]))
-print("  Длина интервала: {:.12e}".format(results["golden"]["interval_length"]))
-print("  Приближённый x_min (середина): {:.12f}".format(results["golden"]["x_min"]))
-print("  f(x_min) = {:.12e}".format(results["golden"]["f_min"]))
-print("  Число вычислений f: {}".format(results["golden"]["evals"]))
+print("  a =", res_gold["a"])
+print("  b =", res_gold["b"])
+print("  evals =", res_gold["evals"])
+print("  actual_error =", res_gold["actual_error"])
+print("  x_min =", res_gold["x_min"])
+print("  f_min =", res_gold["f_min"])
 
-print("\nМетод Фибоначчи (с числом измерений, равным числу вычислений в золотом сечении = {}):".format(N_for_fib))
-print("  Итоговый отрезок: [{:.12f}, {:.12f}]".format(results["fibonacci"]["a"], results["fibonacci"]["b"]))
-print("  Длина интервала: {:.12e}".format(results["fibonacci"]["interval_length"]))
-print("  Приближённый x_min (середина): {:.12f}".format(results["fibonacci"]["x_min"]))
-print("  f(x_min) = {:.12e}".format(results["fibonacci"]["f_min"]))
-print("  Число вычислений f: {}".format(results["fibonacci"]["evals"]))
+print(f"\nМетод Фибоначчи (N = {N_for_fib}):")
+print("  a =", res_fib["a"])
+print("  b =", res_fib["b"])
+print("  evals =", res_fib["evals"])
+print("  actual_error =", res_fib["actual_error"])
+print("  x_min =", res_fib["x_min"])
+print("  f_min =", res_fib["f_min"])
 
-# Также выведем сравнения
-print("\nСравнение по числу вычислений и точности:")
-print("  Golden секция требует меньше вычислений, чем дихотомия: {}".format(res_gold["evals"] < res_dich["evals"]))
-print("  При прочих равных, длина интервала у Фибоначчи меньше чем у золотого сечения: {}".format(results["fibonacci"]["interval_length"] < results["golden"]["interval_length"]))
+# Найдём минимальное N, при котором Фибоначчи даст actual_error <= golden.actual_error
+gold_len = res_gold["actual_error"]
+minN = None
+for N in range(2, 301):
+    res_try = fibonacci_method(a0, b0, N)
+    if res_try["actual_error"] <= gold_len:
+        minN = (N, res_try)
+        break
+
+if minN is not None:
+    Nmin, res_min = minN
+    print(f"\nМинимальное N, при котором длина результата Фибоначчи <= длине золотого сечения: N = {Nmin}")
+    print("  Длина интервала при этом =", res_min["actual_error"])
+    print("  Итоговый отрезок: [{}, {}]".format(res_min["a"], res_min["b"]))
+else:
+    print("\nНе найдено N в диапазоне 2..300.")
+
